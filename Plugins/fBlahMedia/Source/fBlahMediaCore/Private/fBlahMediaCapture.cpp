@@ -34,12 +34,17 @@ void UfBlahMediaCapture::OnFrameCaptured_RenderingThread(const FCaptureBaseData&
 	TArray<FTCPClient> AllClients;
 	bool Success = true;
 	bool SentOnce = false;
-	int dataLength = 8 + (4 * Width * Height);
+	// Header layout: 8 bytes magic ("fblahad") + 4 bytes width (int32) + 4 bytes height (int32),
+	// followed by the raw RGBA pixels. Sending the resolution lets the receiving plugin
+	// decode frames of any size instead of assuming a fixed one (e.g. 1280x720).
+	int dataLength = 8 + (4 * 2) + (4 * Width * Height);
 	char* header = "fblahad";
 	uint8* result = new uint8[dataLength];
 	uint8* data = reinterpret_cast<uint8*>(InBuffer);
 	std::copy(header, header + 8, result);
-	std::copy(data, data + (4 * Width * Height), result + 8);
+	std::copy(reinterpret_cast<uint8*>(&Width), reinterpret_cast<uint8*>(&Width) + 4, result + 8);
+	std::copy(reinterpret_cast<uint8*>(&Height), reinterpret_cast<uint8*>(&Height) + 4, result + 12);
+	std::copy(data, data + (4 * Width * Height), result + 16);
 	Clients.GenerateValueArray(AllClients);
 	//for (FTCPClient Client : AllClients)
 	for (auto& pair : Clients)
